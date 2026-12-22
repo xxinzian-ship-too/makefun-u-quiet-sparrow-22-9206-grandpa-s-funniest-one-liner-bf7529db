@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Grandpa's Funniest One-Liner - make.fun program/v1 entry.
+"""Grandpa's Funniest One-Liner - make.fun program/v1 entry, handwritten dec22.
 
-handwritten dec22. Writes one text to /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt
+Writes one text to /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt
 for local checks). Runs on Python 3.13, standard library only; no network.
 The text is validated against the competition gate BEFORE anything is
 written: a missing/blank text or a text over the character limit fails
