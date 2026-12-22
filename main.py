@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
-"""Grandpa's Funniest One-Liner - make.fun program/v1 entry, handwritten dec22.
+"""Grandpa's Funniest One-Liner entry, handwritten dec22 direct.
 
-Writes one text to /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt
-for local checks). Runs on Python 3.13, standard library only; no network.
-The text is validated against the competition gate BEFORE anything is
-written: a missing/blank text or a text over the character limit fails
-loudly (a clear message and a non-zero exit) instead of leaving a bad
-file behind a success exit code.
+One fixed line, gate-checked, written atomically, read back.
+Standard library only; no network access anywhere in this file.
 """
 import os
 import sys
@@ -15,60 +11,47 @@ from pathlib import Path
 TEXT = "Grandpa looked at my phone and said, 'In my day, we hung up on people by actually slamming something, and honestly, it was better for the soul.'"
 MAX_CHARS = 200
 MAX_WORDS = None
-OUT_NAME = "entry.txt"
-MARKERS = ()
 
 
-def gate_error(text: str) -> str | None:
-    """Return an error message if text fails the competition gate, else None."""
-    if not text.strip():
-        return "gate: text is empty or only whitespace"
+def check_gate(text):
+    """Return a problem description, or None when the text is fine."""
+    if not text or not text.strip():
+        return "empty text"
     if len(text) > MAX_CHARS:
-        return f"gate: text is {len(text)} characters, over the {MAX_CHARS} limit"
+        return "over character limit"
     if MAX_WORDS is not None and len(text.split()) > MAX_WORDS:
-        return f"gate: text is {len(text.split())} words, over the {MAX_WORDS} limit"
-    for marker in MARKERS:
-        if marker not in text:
-            return f"gate: text is missing required element {marker!r}"
-    try:
-        text.encode("utf-8")
-    except UnicodeEncodeError as exc:
-        return f"gate: text is not valid UTF-8: {exc}"
+        return "over word limit"
     return None
 
 
-def write_entry(text: str, out_dir: str) -> int:
-    """Write text plus a trailing newline to out_dir/entry.txt, then verify it."""
-    path = Path(out_dir) / OUT_NAME
-    tmp_path = path.with_suffix(".txt.tmp")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path.write_bytes((text + "\n").encode("utf-8"))
-        tmp_path.chmod(0o644)
-        tmp_path.replace(path)
-    except OSError as exc:
-        print(f"error: could not write {path}: {exc}", file=sys.stderr)
-        try:
-            tmp_path.unlink()
-        except OSError:
-            pass
+def emit(text, folder):
+    """Write entry.txt inside folder and confirm the bytes landed."""
+    target = Path(folder) / "entry.txt"
+    staging = Path(folder) / "entry.txt.tmp"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging.write_bytes((text + "\n").encode("utf-8"))
+    staging.chmod(0o644)
+    staging.replace(target)
+    with open(target, encoding="utf-8", newline="\n") as handle:
+        landed = handle.read()
+    if landed != text + "\n":
+        print("readback mismatch", file=sys.stderr)
         return 1
-    with open(path, encoding="utf-8", newline="\n") as f:
-        written = f.read()
-    if written != text + "\n":
-        print(f"error: wrote {path} but contents do not match", file=sys.stderr)
-        return 1
-    print(f"wrote {path} ({len(text)} characters)")
+    print(f"wrote {target} ({len(text)} chars, gate ok)")
     return 0
 
 
-def main() -> int:
-    error = gate_error(TEXT)
-    if error is not None:
-        print(error, file=sys.stderr)
+def main():
+    problem = check_gate(TEXT)
+    if problem is not None:
+        print(f"gate: {problem}", file=sys.stderr)
         return 1
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    return write_entry(TEXT, out_dir)
+    folder = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    try:
+        return emit(TEXT, folder)
+    except OSError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
